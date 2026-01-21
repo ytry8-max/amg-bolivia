@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>App</title>
+    <style>
+        body { margin: 0; padding: 0; background-color: #000; overflow: hidden; height: 100vh; width: 100vw; }
+        
+        /* Loader solo visible la PRIMERA vez */
+        #loader-container {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #000; color: #fff; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; z-index: 50;
+            font-family: sans-serif; transition: opacity 0.5s;
+        }
+        .spinner { border: 4px solid #333; border-top: 4px solid #D30000; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* El sitio se cargará aquí dentro para no romper la conexión */
+        iframe { border: none; width: 100%; height: 100%; display: block; background: #000; }
+    </style>
+</head>
+<body>
+
+    <div id="loader-container">
+        <div class="spinner" style="margin-bottom:20px;"></div>
+        <div style="font-size:0.8rem; color:#666;">INICIANDO SISTEMA...</div>
+    </div>
+
+    <iframe id="app-frame" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"></iframe>
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+    <script>
+        // --- 1. CONFIGURACIÓN ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyB1HplGTB0edTX64uq1eo_PBSVoHn4WOaI",
+            authDomain: "as321-2e390.firebaseapp.com",
+            projectId: "as321-2e390",
+            storageBucket: "as321-2e390.firebasestorage.app",
+            messagingSenderId: "209532396714",
+            appId: "1:209532396714:web:a822b138f0966ebef59cd3",
+            measurementId: "G-PY5EN5MN9X"
+        };
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        // --- 2. SISTEMA DE CACHE INSTANTÁNEO ---
+        const frame = document.getElementById('app-frame');
+        const loader = document.getElementById('loader-container');
+        const CACHE_KEY = 'amg_live_site_v1';
+
+        // A) ¿Tenemos una copia guardada? ¡MOSTRARLA YA!
+        const cachedCode = localStorage.getItem(CACHE_KEY);
+        if (cachedCode) {
+            console.log("Cargando desde memoria (Instantáneo)");
+            frame.srcdoc = cachedCode;
+            loader.style.display = 'none'; // Ocultar carga inmediatamente
+        }
+
+        // --- 3. CONEXIÓN SILENCIOSA ---
+        // Nos conectamos a Firebase en segundo plano para ver si hay novedades
+        db.ref('siteConfig/liveHtml').on('value', (snapshot) => {
+            const remoteCode = snapshot.val();
+            
+            if (remoteCode) {
+                // Si el código de Firebase es DIFERENTE al que tenemos guardado...
+                if (remoteCode !== cachedCode) {
+                    console.log("Nueva actualización detectada. Actualizando...");
+                    
+                    // 1. Guardar la nueva versión en el celular
+                    localStorage.setItem(CACHE_KEY, remoteCode);
+                    
+                    // 2. Actualizar lo que ve el usuario
+                    frame.srcdoc = remoteCode;
+                    
+                    // 3. Ocultar loader (por si era la primera vez)
+                    loader.style.opacity = '0';
+                    setTimeout(() => loader.style.display = 'none', 500);
+                }
+            }
+        });
+    </script>
+</body>
+</html>
